@@ -68,6 +68,7 @@ function findRowById(sheet, id) {
 
   return -1;
 }
+function firstEmptyRow(sheet) {
   const startRow = 4;
   const numberOfRows = sheet.getMaxRows() - startRow + 1;
 

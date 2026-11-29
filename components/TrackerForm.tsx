@@ -135,6 +135,8 @@ export default function TrackerForm({ type }: { type: string }) {
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  const canEdit = type === "risk" || type === "finance";
+
   if (!config) {
     return <p>Form not found.</p>;
   }
@@ -229,8 +231,8 @@ export default function TrackerForm({ type }: { type: string }) {
       setSuccess(true);
       setMessage(
         editingId
-          ? "Updated successfully."
-          : `Saved successfully in row ${result.row}.`
+          ? "Entry updated successfully."
+          : `Saved successfully${result.row ? " in row " + result.row : ""}.`
       );
       setEditingId(null);
       setValues({ date: today, reviewDate: today });
@@ -244,177 +246,157 @@ export default function TrackerForm({ type }: { type: string }) {
     }
   }
 
-  const canEdit = type === "risk" || type === "finance";
-  const showEntries = true;
+  const columns =
+    entries.length > 0 ? Object.keys(entries[0]).filter((k) => k !== "id") : [];
 
   return (
-    <section className="form-card">
-      <div className="form-heading">
-        <p className="eyebrow">SWASTHARA / TRACKER</p>
-        <h1>{config.title}</h1>
-        <p>{config.description}</p>
-        {editingId && (
-          <p className="success-message">Editing entry {editingId}</p>
-        )}
+    <div className="workspace workspace--with-list">
+      {/* Form panel */}
+      <div className="panel">
+        <div className="panel__header">
+          <div>
+            <h2 className="panel__title">
+              {editingId ? "Edit entry" : "Add new entry"}
+            </h2>
+            <p className="panel__subtitle">
+              {editingId
+                ? `Modifying ${editingId}`
+                : config.description}
+            </p>
+          </div>
+          {editingId && <span className="badge badge--editing">Editing</span>}
+        </div>
+        <div className="panel__body">
+          <form onSubmit={handleSubmit}>
+            <div className="form-grid">
+              {config.fields.map((field) => (
+                <label className="field" key={field.name}>
+                  <span>
+                    {field.label}
+                    {field.required && <b className="required"> *</b>}
+                  </span>
+
+                  {field.options ? (
+                    <select
+                      required={field.required}
+                      value={values[field.name] || ""}
+                      onChange={(e) => update(field.name, e.target.value)}
+                    >
+                      <option value="">Select {field.label}</option>
+                      {field.options.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.type === "textarea" ? (
+                    <textarea
+                      required={field.required}
+                      rows={3}
+                      placeholder={field.placeholder || ""}
+                      value={values[field.name] || ""}
+                      onChange={(e) => update(field.name, e.target.value)}
+                    />
+                  ) : (
+                    <input
+                      type={field.type || "text"}
+                      required={field.required}
+                      min={field.type === "number" ? 0 : undefined}
+                      max={field.name === "hours" ? 24 : undefined}
+                      step={field.name === "hours" ? "0.25" : "any"}
+                      placeholder={field.placeholder || ""}
+                      value={values[field.name] || ""}
+                      onChange={(e) => update(field.name, e.target.value)}
+                    />
+                  )}
+                </label>
+              ))}
+            </div>
+
+            {message && (
+              <p className={success ? "success-message" : "error-message"}>
+                {message}
+              </p>
+            )}
+
+            <div className="form-actions">
+              <button className="submit-button" disabled={loading}>
+                {loading
+                  ? "Saving..."
+                  : editingId
+                  ? "Update entry"
+                  : "Submit entry"}
+              </button>
+              {editingId && (
+                <button
+                  type="button"
+                  className="submit-button"
+                  onClick={cancelEdit}
+                  style={{ background: "var(--panel-hover)", color: "var(--text)" }}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit}>
-        <div className="form-grid">
-          {config.fields.map((field) => (
-            <label className="field" key={field.name}>
-              <span>
-                {field.label}
-                {field.required && <b className="required"> *</b>}
-              </span>
-
-              {field.options ? (
-                <select
-                  required={field.required}
-                  value={values[field.name] || ""}
-                  onChange={(e) => update(field.name, e.target.value)}
-                >
-                  <option value="">Select {field.label}</option>
-                  {field.options.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              ) : field.type === "textarea" ? (
-                <textarea
-                  required={field.required}
-                  rows={3}
-                  placeholder={field.placeholder || ""}
-                  value={values[field.name] || ""}
-                  onChange={(e) => update(field.name, e.target.value)}
-                />
-              ) : (
-                <input
-                  type={field.type || "text"}
-                  required={field.required}
-                  min={field.type === "number" ? 0 : undefined}
-                  max={field.name === "hours" ? 24 : undefined}
-                  step={field.name === "hours" ? "0.25" : "any"}
-                  placeholder={field.placeholder || ""}
-                  value={values[field.name] || ""}
-                  onChange={(e) => update(field.name, e.target.value)}
-                />
-              )}
-            </label>
-          ))}
-        </div>
-
-        {message && (
-          <p className={success ? "success-message" : "error-message"}>
-            {message}
-          </p>
-        )}
-
-        <div style={{ display: "flex", gap: 12 }}>
-          <button className="submit-button" disabled={loading} style={{ flex: 1 }}>
-            {loading
-              ? "Saving..."
-              : editingId
-              ? "Update entry"
-              : "Submit entry"}
-          </button>
-          {editingId && (
+      {/* List panel */}
+      <div className="panel">
+        <div className="panel__header">
+          <div>
+            <h2 className="panel__title">Existing entries</h2>
+            <p className="panel__subtitle">
+              {loadingEntries
+                ? "Loading..."
+                : `${entries.length} record${entries.length === 1 ? "" : "s"}`}
+            </p>
+          </div>
+          <div className="panel__toolbar">
             <button
               type="button"
-              className="submit-button"
-              onClick={cancelEdit}
-              style={{ flex: 1, background: "var(--panel-hover)", color: "var(--text)" }}
+              className="btn btn--ghost btn--sm"
+              onClick={loadEntries}
+              disabled={loadingEntries}
             >
-              Cancel
+              {loadingEntries ? <span className="spinner" /> : "Refresh"}
             </button>
-          )}
+          </div>
         </div>
-      </form>
-
-      {showEntries && (
-        <div style={{ marginTop: 40 }}>
-          <h2 style={{ font: "600 20px Space Grotesk, sans-serif", marginBottom: 12 }}>
-            Existing entries
-          </h2>
+        <div className="panel__body">
           {loadingEntries ? (
-            <p className="error-message" style={{ color: "var(--muted)" }}>
-              Loading...
-            </p>
+            <div className="empty-state">
+              <div className="spinner" />
+            </div>
           ) : entries.length === 0 ? (
-            <p style={{ color: "var(--muted)" }}>No entries yet.</p>
+            <div className="empty-state">
+              <div className="empty-state__title">No entries yet</div>
+              <div>Submit the form to create your first record.</div>
+            </div>
           ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <div className="table-wrap">
+              <table className="data-table">
                 <thead>
                   <tr>
-                    {Object.keys(entries[0])
-                      .filter((k) => k !== "id")
-                      .map((key) => (
-                        <th
-                          key={key}
-                          style={{
-                            textAlign: "left",
-                            padding: "8px 10px",
-                            borderBottom: "1px solid var(--border)",
-                            color: "var(--muted)",
-                          }}
-                        >
-                          {key}
-                        </th>
-                      ))}
-                    {canEdit && (
-                      <th
-                        style={{
-                          textAlign: "left",
-                          padding: "8px 10px",
-                          borderBottom: "1px solid var(--border)",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        Actions
-                      </th>
-                    )}
+                    {columns.map((key) => (
+                      <th key={key}>{key}</th>
+                    ))}
+                    {canEdit && <th>Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {entries.map((entry) => (
-                    <tr key={entry.id}>
-                      {Object.keys(entries[0])
-                        .filter((k) => k !== "id")
-                        .map((key) => (
-                          <td
-                            key={key}
-                            style={{
-                              padding: "8px 10px",
-                              borderBottom: "1px solid var(--border)",
-                              verticalAlign: "top",
-                              maxWidth: 260,
-                              wordBreak: "break-word",
-                            }}
-                          >
-                            {String(entry[key] ?? "")}
-                          </td>
-                        ))}
+                    <tr key={entry.id ?? JSON.stringify(entry)}>
+                      {columns.map((key) => (
+                        <td key={key}>{String(entry[key] ?? "")}</td>
+                      ))}
                       {canEdit && (
-                        <td
-                          style={{
-                            padding: "8px 10px",
-                            borderBottom: "1px solid var(--border)",
-                          }}
-                        >
+                        <td>
                           <button
                             type="button"
+                            className="btn btn--sm btn--primary"
                             onClick={() => startEdit(entry)}
-                            style={{
-                              background: "var(--accent)",
-                              color: "#07130f",
-                              border: 0,
-                              borderRadius: 6,
-                              padding: "6px 10px",
-                              cursor: "pointer",
-                              fontWeight: 700,
-                              fontSize: 12,
-                            }}
                           >
                             Edit
                           </button>
@@ -427,7 +409,7 @@ export default function TrackerForm({ type }: { type: string }) {
             </div>
           )}
         </div>
-      )}
-    </section>
+      </div>
+    </div>
   );
 }

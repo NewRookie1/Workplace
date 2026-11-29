@@ -312,6 +312,194 @@ a {
   }
 }
 
+/* Panel layout */
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+@media (min-width: 980px) {
+  .workspace--with-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: start;
+  }
+}
+
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(17, 24, 33, 0.92);
+  overflow: hidden;
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(20, 30, 40, 0.6), rgba(17, 24, 33, 0.92));
+}
+
+.panel__title {
+  font: 600 18px "Space Grotesk", sans-serif;
+  margin: 0;
+}
+
+.panel__subtitle {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 2px 0 0;
+}
+
+.panel__body {
+  padding: 20px;
+}
+
+.panel__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: 600 12px "DM Sans", sans-serif;
+  cursor: pointer;
+  transition: 150ms ease;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: #07130f;
+  border-color: var(--accent);
+}
+
+.btn--primary:hover {
+  background: #5fd4a8;
+  color: #07130f;
+}
+
+.btn--ghost {
+  background: transparent;
+}
+
+.btn--sm {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  background: rgba(116, 224, 189, 0.12);
+  color: var(--accent);
+  border: 1px solid rgba(116, 224, 189, 0.3);
+}
+
+.badge--editing {
+  background: rgba(255, 133, 133, 0.12);
+  color: var(--danger);
+  border-color: rgba(255, 133, 133, 0.3);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.data-table thead th {
+  text-align: left;
+  padding: 10px 12px;
+  background: #0a1118;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+}
+
+.data-table tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  max-width: 240px;
+  word-break: break-word;
+}
+
+.data-table tbody tr:hover {
+  background: var(--panel-hover);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--muted);
+}
+
+.empty-state__title {
+  font: 600 15px "Space Grotesk", sans-serif;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.form-actions .submit-button {
+  margin-top: 0;
+  flex: 1;
+}
+
 @media (max-width: 520px) {
   .form-grid {
     grid-template-columns: 1fr;
@@ -328,4 +516,9 @@ a {
   .hero h1 {
     letter-spacing: -2px;
   }
+
+  .form-actions {
+    flex-direction: column;
+  }
 }
+
