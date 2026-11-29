@@ -88,17 +88,21 @@ function doPost(e) {
       .getScriptProperties()
       .getProperty("API_TOKEN");
 
-    const suppliedToken = e && e.parameter
-      ? e.parameter.token
-      : "";
+    let data = {};
+    try {
+      data = JSON.parse(e && e.postData ? e.postData.contents : "{}");
+    } catch (parseError) {
+      data = {};
+    }
+
+    const suppliedToken =
+      (e && e.parameter && e.parameter.token) ||
+      (data && data.token) ||
+      "";
 
     if (!expectedToken || suppliedToken !== expectedToken) {
       return json({ ok: false, message: "Unauthorized." });
     }
-
-    const data = JSON.parse(
-      e && e.postData ? e.postData.contents : "{}"
-    );
 
     lock.waitLock(10000);
 
