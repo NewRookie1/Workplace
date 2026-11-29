@@ -428,8 +428,10 @@ a {
 
 .data-table {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
   font-size: 13px;
+  table-layout: auto;
 }
 
 .data-table thead th {
@@ -445,14 +447,18 @@ a {
   white-space: nowrap;
   position: sticky;
   top: 0;
+  min-width: 90px;
 }
 
 .data-table tbody td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
-  max-width: 240px;
+  min-width: 90px;
+  max-width: 260px;
   word-break: break-word;
+  white-space: normal;
+  line-height: 1.5;
 }
 
 .data-table tbody tr:hover {
