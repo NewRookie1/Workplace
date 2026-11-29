@@ -402,37 +402,75 @@ export default function TrackerForm({ type }: { type: string }) {
                 <div>Submit the form to create your first record.</div>
               </div>
             ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                {entries.map((entry) => (
+                  <div
+                    key={entry.id ?? JSON.stringify(entry)}
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: 12,
+                      background: "var(--panel)",
+                      padding: 16,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        marginBottom: 10,
+                        gap: 10,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span className="badge">{entry.id ?? "Entry"}</span>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="btn btn--sm btn--primary"
+                          onClick={() => startEdit(entry)}
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                    <dl
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                        gap: "8px 16px",
+                        margin: 0,
+                      }}
+                    >
                       {columns.map((key) => (
-                        <th key={key}>{key}</th>
+                        <div key={key} style={{ minWidth: 0 }}>
+                          <dt
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              letterSpacing: 0.5,
+                              textTransform: "uppercase",
+                              color: "var(--muted)",
+                              marginBottom: 2,
+                            }}
+                          >
+                            {key}
+                          </dt>
+                          <dd
+                            style={{
+                              margin: 0,
+                              fontSize: 13,
+                              wordBreak: "break-word",
+                              whiteSpace: "pre-wrap",
+                            }}
+                          >
+                            {String(entry[key] ?? "—")}
+                          </dd>
+                        </div>
                       ))}
-                      {canEdit && <th>Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((entry) => (
-                      <tr key={entry.id ?? JSON.stringify(entry)}>
-                        {columns.map((key) => (
-                          <td key={key}>{String(entry[key] ?? "")}</td>
-                        ))}
-                        {canEdit && (
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn--sm btn--primary"
-                              onClick={() => startEdit(entry)}
-                            >
-                              Edit
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </dl>
+                  </div>
+                ))}
               </div>
             )}
           </div>
