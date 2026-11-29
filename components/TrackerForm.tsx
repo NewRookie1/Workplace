@@ -134,6 +134,8 @@ export default function TrackerForm({ type }: { type: string }) {
   const [entries, setEntries] = useState<any[]>([]);
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [tab, setTab] = useState<"add" | "view" | "edit">("add");
   const [pickerId, setPickerId] = useState("");
@@ -197,6 +199,29 @@ export default function TrackerForm({ type }: { type: string }) {
     setMessage("");
     setSuccess(false);
     setTab("edit");
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ form: type, action: "delete", id: deleteTarget }),
+      });
+      const r = await res.json();
+      if (!res.ok || !r.ok) throw new Error(r.message || "Delete failed.");
+      setMessage("Entry deleted successfully.");
+      setSuccess(true);
+      setDeleteTarget(null);
+      loadEntries();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Delete failed.");
+      setSuccess(false);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   function cancelEdit() {
@@ -270,6 +295,7 @@ export default function TrackerForm({ type }: { type: string }) {
   if (canEdit) tabs.push({ key: "edit", label: "Modify entry" });
 
   return (
+    <>
     <div className="panel">
       <div className="panel__header">
         <div>
@@ -436,24 +462,7 @@ export default function TrackerForm({ type }: { type: string }) {
                               type="button"
                               className="btn btn--sm"
                               style={{ borderColor: "var(--danger)", color: "var(--danger)", padding: "5px 8px" }}
-                              onClick={async () => {
-                                if (!window.confirm(`Delete entry ${entry.id}?`)) return;
-                                try {
-                                  const res = await fetch("/api/submit", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ form: type, action: "delete", id: entry.id }),
-                                  });
-                                  const r = await res.json();
-                                  if (!res.ok || !r.ok) throw new Error(r.message || "Delete failed.");
-                                  setMessage("Entry deleted.");
-                                  setSuccess(true);
-                                  loadEntries();
-                                } catch (e) {
-                                  setMessage(e instanceof Error ? e.message : "Delete failed.");
-                                  setSuccess(false);
-                                }
-                              }}
+                              onClick={() => setDeleteTarget(entry.id)}
                               title="Delete"
                               aria-label="Delete"
                             >
@@ -595,5 +604,38 @@ export default function TrackerForm({ type }: { type: string }) {
         )}
       </div>
     </div>
+
+    {deleteTarget && (
+      <div className="modal-backdrop" onClick={() => !deleting && setDeleteTarget(null)}>
+        <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal__header">
+            <h3 className="modal__title">Delete entry</h3>
+          </div>
+          <div className="modal__body">
+            Are you sure you want to delete <strong>{deleteTarget}</strong>? This action cannot be undone.
+          </div>
+          <div className="modal__footer">
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleting}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              style={{ background: "var(--danger)", borderColor: "var(--danger)", color: "#fff" }}
+              onClick={confirmDelete}
+              disabled={deleting}
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+  </>
   );
 }
