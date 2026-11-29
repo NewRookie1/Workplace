@@ -135,6 +135,9 @@ export default function TrackerForm({ type }: { type: string }) {
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  const [tab, setTab] = useState<"add" | "view" | "edit">("add");
+  const [pickerId, setPickerId] = useState("");
+
   const canEdit = type === "risk" || type === "finance";
 
   if (!config) {
@@ -193,7 +196,7 @@ export default function TrackerForm({ type }: { type: string }) {
     setValues(mapped);
     setMessage("");
     setSuccess(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTab("edit");
   }
 
   function cancelEdit() {
@@ -201,6 +204,12 @@ export default function TrackerForm({ type }: { type: string }) {
     setValues({ date: today, reviewDate: today });
     setMessage("");
     setSuccess(false);
+    setTab("add");
+  }
+
+  function loadForEdit() {
+    const entry = entries.find((e) => String(e.id) === String(pickerId));
+    if (entry) startEdit(entry);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -211,7 +220,7 @@ export default function TrackerForm({ type }: { type: string }) {
 
     try {
       const payload: Record<string, any> = { form: type, ...values };
-      if (editingId) {
+      if (editingId && tab === "edit") {
         payload.action = "update";
         payload.id = editingId;
       }
@@ -230,12 +239,17 @@ export default function TrackerForm({ type }: { type: string }) {
 
       setSuccess(true);
       setMessage(
-        editingId
+        editingId && tab === "edit"
           ? "Entry updated successfully."
           : `Saved successfully${result.row ? " in row " + result.row : ""}.`
       );
-      setEditingId(null);
-      setValues({ date: today, reviewDate: today });
+      if (tab === "edit") {
+        setEditingId(null);
+        setValues({ date: today, reviewDate: today });
+        setTab("add");
+      } else {
+        setValues({ date: today, reviewDate: today });
+      }
       loadEntries();
     } catch (error) {
       setMessage(
@@ -249,24 +263,56 @@ export default function TrackerForm({ type }: { type: string }) {
   const columns =
     entries.length > 0 ? Object.keys(entries[0]).filter((k) => k !== "id") : [];
 
+  const tabs: { key: "add" | "view" | "edit"; label: string }[] = [
+    { key: "add", label: "Add entry" },
+    { key: "view", label: "View entries" },
+  ];
+  if (canEdit) tabs.push({ key: "edit", label: "Modify entry" });
+
   return (
-    <div className="workspace workspace--with-list">
-      {/* Form panel */}
-      <div className="panel">
-        <div className="panel__header">
-          <div>
-            <h2 className="panel__title">
-              {editingId ? "Edit entry" : "Add new entry"}
-            </h2>
-            <p className="panel__subtitle">
-              {editingId
-                ? `Modifying ${editingId}`
-                : config.description}
-            </p>
-          </div>
-          {editingId && <span className="badge badge--editing">Editing</span>}
+    <div className="panel">
+      <div className="panel__header">
+        <div>
+          <h2 className="panel__title">{config.title}</h2>
+          <p className="panel__subtitle">{config.description}</p>
         </div>
-        <div className="panel__body">
+      </div>
+
+      {/* Tab bar */}
+      <div
+        style={{
+          display: "flex",
+          gap: 4,
+          padding: "12px 20px 0",
+          borderBottom: "1px solid var(--border)",
+        }}
+      >
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            style={{
+              padding: "10px 16px",
+              border: 0,
+              borderBottom: tab === t.key ? "2px solid var(--accent)" : "2px solid transparent",
+              background: "transparent",
+              color: tab === t.key ? "var(--accent)" : "var(--muted)",
+              fontWeight: 700,
+              fontSize: 13,
+              cursor: "pointer",
+              marginBottom: -1,
+            }}
+          >
+            {t.label}
+            {t.key === "edit" && editingId ? ` (${editingId})` : ""}
+          </button>
+        ))}
+      </div>
+
+      <div className="panel__body">
+        {/* ADD TAB */}
+        {tab === "add" && (
           <form onSubmit={handleSubmit}>
             <div className="form-grid">
               {config.fields.map((field) => (
@@ -321,94 +367,195 @@ export default function TrackerForm({ type }: { type: string }) {
 
             <div className="form-actions">
               <button className="submit-button" disabled={loading}>
-                {loading
-                  ? "Saving..."
-                  : editingId
-                  ? "Update entry"
-                  : "Submit entry"}
+                {loading ? "Saving..." : "Submit entry"}
               </button>
-              {editingId && (
-                <button
-                  type="button"
-                  className="submit-button"
-                  onClick={cancelEdit}
-                  style={{ background: "var(--panel-hover)", color: "var(--text)" }}
-                >
-                  Cancel
-                </button>
-              )}
             </div>
           </form>
-        </div>
-      </div>
+        )}
 
-      {/* List panel */}
-      <div className="panel">
-        <div className="panel__header">
+        {/* VIEW TAB */}
+        {tab === "view" && (
           <div>
-            <h2 className="panel__title">Existing entries</h2>
-            <p className="panel__subtitle">
-              {loadingEntries
-                ? "Loading..."
-                : `${entries.length} record${entries.length === 1 ? "" : "s"}`}
-            </p>
-          </div>
-          <div className="panel__toolbar">
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={loadEntries}
-              disabled={loadingEntries}
-            >
-              {loadingEntries ? <span className="spinner" /> : "Refresh"}
-            </button>
-          </div>
-        </div>
-        <div className="panel__body">
-          {loadingEntries ? (
-            <div className="empty-state">
-              <div className="spinner" />
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <span style={{ color: "var(--muted)", fontSize: 13 }}>
+                {loadingEntries
+                  ? "Loading..."
+                  : `${entries.length} record${entries.length === 1 ? "" : "s"}`}
+              </span>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={loadEntries}
+                disabled={loadingEntries}
+              >
+                {loadingEntries ? <span className="spinner" /> : "Refresh"}
+              </button>
             </div>
-          ) : entries.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state__title">No entries yet</div>
-              <div>Submit the form to create your first record.</div>
-            </div>
-          ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    {columns.map((key) => (
-                      <th key={key}>{key}</th>
-                    ))}
-                    {canEdit && <th>Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <tr key={entry.id ?? JSON.stringify(entry)}>
+
+            {loadingEntries ? (
+              <div className="empty-state">
+                <div className="spinner" />
+              </div>
+            ) : entries.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state__title">No entries yet</div>
+                <div>Submit the form to create your first record.</div>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
                       {columns.map((key) => (
-                        <td key={key}>{String(entry[key] ?? "")}</td>
+                        <th key={key}>{key}</th>
                       ))}
-                      {canEdit && (
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn--sm btn--primary"
-                            onClick={() => startEdit(entry)}
-                          >
-                            Edit
-                          </button>
-                        </td>
-                      )}
+                      {canEdit && <th>Actions</th>}
                     </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map((entry) => (
+                      <tr key={entry.id ?? JSON.stringify(entry)}>
+                        {columns.map((key) => (
+                          <td key={key}>{String(entry[key] ?? "")}</td>
+                        ))}
+                        {canEdit && (
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn--sm btn--primary"
+                              onClick={() => startEdit(entry)}
+                            >
+                              Edit
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* EDIT TAB */}
+        {tab === "edit" && (
+          <div>
+            {!canEdit ? (
+              <div className="empty-state">
+                <div className="empty-state__title">Editing not available</div>
+                <div>This tracker does not support editing.</div>
+              </div>
+            ) : !editingId ? (
+              <div>
+                <p style={{ color: "var(--muted)", marginBottom: 12 }}>
+                  Select an entry to modify.
+                </p>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <select
+                    value={pickerId}
+                    onChange={(e) => setPickerId(e.target.value)}
+                    style={{
+                      flex: 1,
+                      minWidth: 200,
+                      border: "1px solid var(--border)",
+                      borderRadius: 8,
+                      padding: "10px 12px",
+                      background: "#0a1118",
+                      color: "var(--text)",
+                      font: "14px DM Sans, sans-serif",
+                    }}
+                  >
+                    <option value="">Select an entry</option>
+                    {entries.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.id} — {String(e[columns[0]] ?? "")}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={loadForEdit}
+                    disabled={!pickerId}
+                  >
+                    Load
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <div style={{ marginBottom: 12 }}>
+                  <span className="badge badge--editing">Editing {editingId}</span>
+                </div>
+                <div className="form-grid">
+                  {config.fields.map((field) => (
+                    <label className="field" key={field.name}>
+                      <span>
+                        {field.label}
+                        {field.required && <b className="required"> *</b>}
+                      </span>
+
+                      {field.options ? (
+                        <select
+                          required={field.required}
+                          value={values[field.name] || ""}
+                          onChange={(e) => update(field.name, e.target.value)}
+                        >
+                          <option value="">Select {field.label}</option>
+                          {field.options.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                      ) : field.type === "textarea" ? (
+                        <textarea
+                          required={field.required}
+                          rows={3}
+                          placeholder={field.placeholder || ""}
+                          value={values[field.name] || ""}
+                          onChange={(e) => update(field.name, e.target.value)}
+                        />
+                      ) : (
+                        <input
+                          type={field.type || "text"}
+                          required={field.required}
+                          min={field.type === "number" ? 0 : undefined}
+                          max={field.name === "hours" ? 24 : undefined}
+                          step={field.name === "hours" ? "0.25" : "any"}
+                          placeholder={field.placeholder || ""}
+                          value={values[field.name] || ""}
+                          onChange={(e) => update(field.name, e.target.value)}
+                        />
+                      )}
+                    </label>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                </div>
+
+                {message && (
+                  <p className={success ? "success-message" : "error-message"}>
+                    {message}
+                  </p>
+                )}
+
+                <div className="form-actions">
+                  <button className="submit-button" disabled={loading}>
+                    {loading ? "Saving..." : "Update entry"}
+                  </button>
+                  <button
+                    type="button"
+                    className="submit-button"
+                    onClick={cancelEdit}
+                    style={{ background: "var(--panel-hover)", color: "var(--text)" }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
