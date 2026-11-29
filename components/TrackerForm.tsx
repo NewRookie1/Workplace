@@ -29,7 +29,7 @@ const forms: Record<
         options: [
           "Arjun Sawant",
           "Calvin Dsouza",
-          "Yukta Sawant",
+          "Arsalaan Patel",
           "Ayush Pawar",
           "Lavanya Kammar",
           "Kartik Lonandkar",
