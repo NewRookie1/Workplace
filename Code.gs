@@ -54,7 +54,20 @@ function requireFields(data, fields) {
   });
 }
 
-function firstEmptyRow(sheet) {
+function findRowById(sheet, id) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 4) return -1;
+
+  const values = sheet.getRange(4, 1, lastRow - 3, 1).getValues();
+
+  for (let i = 0; i < values.length; i++) {
+    if (String(values[i][0]) === String(id)) {
+      return 4 + i;
+    }
+  }
+
+  return -1;
+}
   const startRow = 4;
   const numberOfRows = sheet.getMaxRows() - startRow + 1;
 
@@ -73,11 +86,123 @@ function firstEmptyRow(sheet) {
   return startRow + index;
 }
 
-function doGet() {
+function doGet(e) {
+  const expectedToken = PropertiesService
+    .getScriptProperties()
+    .getProperty("API_TOKEN");
+
+  const suppliedToken = e && e.parameter ? e.parameter.token : "";
+
+  if (!expectedToken || suppliedToken !== expectedToken) {
+    return json({ ok: false, message: "Unauthorized." });
+  }
+
+  const action = e && e.parameter ? e.parameter.action : "";
+
+  if (action === "list") {
+    const sheetKey = e.parameter.sheet;
+    const sheetNameMap = {
+      daily: "Daily Work Log",
+      risk: "Risk Register",
+      finance: "Finance Tracker"
+    };
+
+    const sheetName = sheetNameMap[sheetKey];
+    if (!sheetName) {
+      return json({ ok: false, message: "Invalid sheet." });
+    }
+
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      return json({ ok: false, message: sheetName + " sheet not found." });
+    }
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 4) {
+      return json({ ok: true, rows: [] });
+    }
+
+    const numCols = sheet.getLastColumn();
+    const values = sheet.getRange(4, 1, lastRow - 3, numCols).getValues();
+
+    const rows = values
+      .filter(function (r) { return r[0] !== "" && r[0] !== null; })
+      .map(function (r) {
+        if (sheetKey === "risk") {
+          return {
+            id: r[0],
+            category: r[1],
+            issue: r[2],
+            likelihood: r[3],
+            impact: r[4],
+            status: r[5],
+            mitigation: r[6],
+            owner: r[7],
+            reviewDate: formatDate(r[8]),
+            residualRisk: r[9]
+          };
+        }
+        if (sheetKey === "finance") {
+          return {
+            id: r[0],
+            category: r[1],
+            vendor: r[2],
+            description: r[3],
+            amount: r[4],
+            date: formatDate(r[5]),
+            recurring: r[6],
+            budgetCategory: r[7],
+            owner: r[8],
+            paymentStatus: r[9],
+            notes: r[10]
+          };
+        }
+        // daily
+        return {
+          date: formatDate(r[0]),
+          person: r[1],
+          role: r[2],
+          week: r[3],
+          taskId: r[4],
+          taskTitle: r[5],
+          whatDid: r[6],
+          hours: r[7],
+          status: r[8],
+          blocker: r[9],
+          founderHelp: r[10],
+          evidence: r[11],
+          learning: r[12],
+          nextStep: r[13]
+        };
+      });
+
+    return json({ ok: true, rows: rows });
+  }
+
   return json({
     ok: true,
     message: "Swasthara API is running."
   });
+}
+
+function formatDate(value) {
+  if (value === "" || value === null || value === undefined) return "";
+  if (value instanceof Date) {
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, "0");
+    const d = String(value.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+  }
+  // Excel serial number fallback
+  if (typeof value === "number") {
+    const date = new Date(Math.round((value - 25569) * 86400 * 1000));
+    const y = date.getUTCFullYear();
+    const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(date.getUTCDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+  }
+  return String(value);
 }
 
 function doPost(e) {
@@ -207,9 +332,18 @@ function doPost(e) {
         throw new Error("Select a valid risk status.");
       }
 
-      row = firstEmptyRow(sheet);
+      const isUpdate = data.action === "update" && data.id;
 
-      const riskId = "R-" + Utilities.getUuid().slice(0, 8);
+      let riskId;
+      if (isUpdate) {
+        riskId = data.id;
+        const found = findRowById(sheet, riskId);
+        if (found === -1) throw new Error("Risk entry not found.");
+        row = found;
+      } else {
+        riskId = "R-" + Utilities.getUuid().slice(0, 8);
+        row = firstEmptyRow(sheet);
+      }
 
       sheet.getRange(row, 1, 1, 10).setValues([[
         riskId,
@@ -253,9 +387,18 @@ function doPost(e) {
         throw new Error("Select a valid payment status.");
       }
 
-      row = firstEmptyRow(sheet);
+      const isUpdate = data.action === "update" && data.id;
 
-      const expenseId = "E-" + Utilities.getUuid().slice(0, 8);
+      let expenseId;
+      if (isUpdate) {
+        expenseId = data.id;
+        const found = findRowById(sheet, expenseId);
+        if (found === -1) throw new Error("Finance entry not found.");
+        row = found;
+      } else {
+        expenseId = "E-" + Utilities.getUuid().slice(0, 8);
+        row = firstEmptyRow(sheet);
+      }
 
       // A:K only. Columns M:N contain the budget summary.
       sheet.getRange(row, 1, 1, 11).setValues([[

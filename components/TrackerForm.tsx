@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 type Field = {
   name: string;
@@ -131,12 +131,74 @@ export default function TrackerForm({ type }: { type: string }) {
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
 
+  const [entries, setEntries] = useState<any[]>([]);
+  const [loadingEntries, setLoadingEntries] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   if (!config) {
     return <p>Form not found.</p>;
   }
 
   function update(name: string, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
+  }
+
+  async function loadEntries() {
+    setLoadingEntries(true);
+    try {
+      const response = await fetch(`/api/submit?sheet=${type}`);
+      const result = await response.json();
+      if (response.ok && result.ok) {
+        setEntries(result.rows || []);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLoadingEntries(false);
+    }
+  }
+
+  useEffect(() => {
+    loadEntries();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type]);
+
+  function startEdit(entry: any) {
+    setEditingId(entry.id);
+    const mapped: Record<string, string> = { date: today, reviewDate: today };
+    if (type === "risk") {
+      mapped.category = String(entry.category ?? "");
+      mapped.issue = String(entry.issue ?? "");
+      mapped.likelihood = String(entry.likelihood ?? "");
+      mapped.impact = String(entry.impact ?? "");
+      mapped.status = String(entry.status ?? "");
+      mapped.mitigation = String(entry.mitigation ?? "");
+      mapped.owner = String(entry.owner ?? "");
+      mapped.reviewDate = entry.reviewDate || today;
+      mapped.residualRisk = String(entry.residualRisk ?? "");
+    } else if (type === "finance") {
+      mapped.category = String(entry.category ?? "");
+      mapped.vendor = String(entry.vendor ?? "");
+      mapped.description = String(entry.description ?? "");
+      mapped.amount = String(entry.amount ?? "");
+      mapped.date = entry.date || today;
+      mapped.recurring = String(entry.recurring ?? "No");
+      mapped.budgetCategory = String(entry.budgetCategory ?? "");
+      mapped.owner = String(entry.owner ?? "");
+      mapped.paymentStatus = String(entry.paymentStatus ?? "");
+      mapped.notes = String(entry.notes ?? "");
+    }
+    setValues(mapped);
+    setMessage("");
+    setSuccess(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setValues({ date: today, reviewDate: today });
+    setMessage("");
+    setSuccess(false);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -146,10 +208,16 @@ export default function TrackerForm({ type }: { type: string }) {
     setSuccess(false);
 
     try {
+      const payload: Record<string, any> = { form: type, ...values };
+      if (editingId) {
+        payload.action = "update";
+        payload.id = editingId;
+      }
+
       const response = await fetch("/api/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ form: type, ...values }),
+        body: JSON.stringify(payload),
       });
 
       const result = await response.json();
@@ -159,8 +227,14 @@ export default function TrackerForm({ type }: { type: string }) {
       }
 
       setSuccess(true);
-      setMessage(`Saved successfully in row ${result.row}.`);
+      setMessage(
+        editingId
+          ? "Updated successfully."
+          : `Saved successfully in row ${result.row}.`
+      );
+      setEditingId(null);
       setValues({ date: today, reviewDate: today });
+      loadEntries();
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Unable to submit."
@@ -170,12 +244,18 @@ export default function TrackerForm({ type }: { type: string }) {
     }
   }
 
+  const canEdit = type === "risk" || type === "finance";
+  const showEntries = true;
+
   return (
     <section className="form-card">
       <div className="form-heading">
         <p className="eyebrow">SWASTHARA / TRACKER</p>
         <h1>{config.title}</h1>
         <p>{config.description}</p>
+        {editingId && (
+          <p className="success-message">Editing entry {editingId}</p>
+        )}
       </div>
 
       <form onSubmit={handleSubmit}>
@@ -230,10 +310,124 @@ export default function TrackerForm({ type }: { type: string }) {
           </p>
         )}
 
-        <button className="submit-button" disabled={loading}>
-          {loading ? "Saving..." : "Submit entry"}
-        </button>
+        <div style={{ display: "flex", gap: 12 }}>
+          <button className="submit-button" disabled={loading} style={{ flex: 1 }}>
+            {loading
+              ? "Saving..."
+              : editingId
+              ? "Update entry"
+              : "Submit entry"}
+          </button>
+          {editingId && (
+            <button
+              type="button"
+              className="submit-button"
+              onClick={cancelEdit}
+              style={{ flex: 1, background: "var(--panel-hover)", color: "var(--text)" }}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
       </form>
+
+      {showEntries && (
+        <div style={{ marginTop: 40 }}>
+          <h2 style={{ font: "600 20px Space Grotesk, sans-serif", marginBottom: 12 }}>
+            Existing entries
+          </h2>
+          {loadingEntries ? (
+            <p className="error-message" style={{ color: "var(--muted)" }}>
+              Loading...
+            </p>
+          ) : entries.length === 0 ? (
+            <p style={{ color: "var(--muted)" }}>No entries yet.</p>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                <thead>
+                  <tr>
+                    {Object.keys(entries[0])
+                      .filter((k) => k !== "id")
+                      .map((key) => (
+                        <th
+                          key={key}
+                          style={{
+                            textAlign: "left",
+                            padding: "8px 10px",
+                            borderBottom: "1px solid var(--border)",
+                            color: "var(--muted)",
+                          }}
+                        >
+                          {key}
+                        </th>
+                      ))}
+                    {canEdit && (
+                      <th
+                        style={{
+                          textAlign: "left",
+                          padding: "8px 10px",
+                          borderBottom: "1px solid var(--border)",
+                          color: "var(--muted)",
+                        }}
+                      >
+                        Actions
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((entry) => (
+                    <tr key={entry.id}>
+                      {Object.keys(entries[0])
+                        .filter((k) => k !== "id")
+                        .map((key) => (
+                          <td
+                            key={key}
+                            style={{
+                              padding: "8px 10px",
+                              borderBottom: "1px solid var(--border)",
+                              verticalAlign: "top",
+                              maxWidth: 260,
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            {String(entry[key] ?? "")}
+                          </td>
+                        ))}
+                      {canEdit && (
+                        <td
+                          style={{
+                            padding: "8px 10px",
+                            borderBottom: "1px solid var(--border)",
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => startEdit(entry)}
+                            style={{
+                              background: "var(--accent)",
+                              color: "#07130f",
+                              border: 0,
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              cursor: "pointer",
+                              fontWeight: 700,
+                              fontSize: 12,
+                            }}
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
