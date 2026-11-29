@@ -419,13 +419,38 @@ export default function TrackerForm({ type }: { type: string }) {
                           <td key={key}>{String(entry[key] ?? "")}</td>
                         ))}
                         {canEdit && (
-                          <td>
+                          <td style={{ display: "flex", gap: 6 }}>
                             <button
                               type="button"
                               className="btn btn--sm btn--primary"
                               onClick={() => startEdit(entry)}
                             >
                               Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn--sm"
+                              style={{ borderColor: "var(--danger)", color: "var(--danger)" }}
+                              onClick={async () => {
+                                if (!window.confirm(`Delete entry ${entry.id}?`)) return;
+                                try {
+                                  const res = await fetch("/api/submit", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ form: type, action: "delete", id: entry.id }),
+                                  });
+                                  const r = await res.json();
+                                  if (!res.ok || !r.ok) throw new Error(r.message || "Delete failed.");
+                                  setMessage("Entry deleted.");
+                                  setSuccess(true);
+                                  loadEntries();
+                                } catch (e) {
+                                  setMessage(e instanceof Error ? e.message : "Delete failed.");
+                                  setSuccess(false);
+                                }
+                              }}
+                            >
+                              Delete
                             </button>
                           </td>
                         )}

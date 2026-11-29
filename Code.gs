@@ -237,6 +237,28 @@ function doPost(e) {
     let sheet;
     let row;
 
+    // DELETE ENTRY
+    if (data.action === "delete") {
+      const sheetNameMap = {
+        risk: "Risk Register",
+        finance: "Finance Tracker"
+      };
+      const sheetName = sheetNameMap[data.form];
+      if (!sheetName) throw new Error("Delete is not supported for this tracker.");
+      if (!data.id) throw new Error("Missing entry id.");
+
+      sheet = ss.getSheetByName(sheetName);
+      if (!sheet) throw new Error(sheetName + " sheet not found.");
+
+      const found = findRowById(sheet, data.id);
+      if (found === -1) throw new Error("Entry not found.");
+
+      sheet.deleteRow(found);
+      SpreadsheetApp.flush();
+
+      return json({ ok: true, message: "Entry deleted successfully." });
+    }
+
     // DAILY WORK LOG
     if (data.form === "daily") {
       sheet = ss.getSheetByName("Daily Work Log");
